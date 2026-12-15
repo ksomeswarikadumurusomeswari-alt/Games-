@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Animal Tic Tac Toe</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:12px;
+ font-family:Arial,sans-serif;
+ text-align:center;color:#49301e;
+ background:linear-gradient(135deg,#b8f3a5,#fff1c9,#b8eaff);
+}
+h1{color:#713d16;text-shadow:2px 2px white}
+.panel{
+ background:#fffdf0;padding:14px;margin:12px auto;
+ border:3px solid #b77b36;border-radius:18px;
+ max-width:600px;box-shadow:0 4px 10px #0002;
+}
+button,select,input{
+ padding:10px;margin:5px;border:0;border-radius:10px;
+ font-size:15px;
+}
+button{
+ background:#ffad33;color:#452600;
+ font-weight:bold;cursor:pointer;
+}
+button:active{transform:scale(.96)}
+input{width:125px;border:1px solid #ccc}
+.hidden{display:none!important}
+.player{
+ display:inline-flex;flex-wrap:wrap;align-items:center;
+ justify-content:center;background:#fff0c8;
+ padding:7px;border-radius:10px;margin:4px;
+}
+#board{
+ display:grid;gap:7px;justify-content:center;
+ margin:15px auto;max-width:100%;
+}
+.cell{
+ width:clamp(50px,15vw,95px);
+ height:clamp(50px,15vw,95px);
+ margin:0;
+ background:white;border:3px solid #b77b36;
+ border-radius:13px;font-size:clamp(30px,9vw,55px);
+ display:flex;align-items:center;justify-content:center;
+ padding:2px;
+}
+.cell img{
+ width:95%;height:95%;object-fit:cover;
+ border-radius:10px;
+}
+.cell.win{background:#baffb7;animation:pop .5s infinite alternate}
+@keyframes pop{to{transform:scale(1.08)}}
+#message{font-size:20px;font-weight:bold;color:#147a36}
+#scores{display:flex;flex-wrap:wrap;justify-content:center}
+.small{font-size:13px;color:#73583f}
+</style>
+</head>
+
+<body>
+
+<h1>🐾 Animal Tic Tac Toe 🐾</h1>
+<p style="font-size:18px;font-weight:bold;color:#b0306a">👑 Dad little princess KADUMURU 👑</p>
+<p>Play • Enjoy • Win!</p>
+
+<div class="panel" id="home">
+ <h2>🌳 Welcome to Animal Game!</h2>
+ <button onclick="chooseMode('multi')">👥 Multiplayer</button>
+ <button onclick="chooseMode('computer')">🤖 Play with Computer</button>
+</div>
+
+<div class="panel hidden" id="setup">
+ <h2>🐾 Player Setup</h2>
+ <div id="players"></div>
+ <button onclick="addPlayer()">➕ Add Player</button>
+ <button onclick="removePlayer()">➖ Remove Player</button>
+ <p class="small">Maximum 9 players in this version.</p>
+
+ <div id="difficultyBox">
+  Computer Difficulty:
+  <select id="difficulty">
+   <option>Easy</option>
+   <option>Medium</option>
+   <option>Hard</option>
+  </select>
+ </div>
+
+ <br>
+ <button onclick="startGame()">🚀 Start Game</button>
+ <button onclick="goHome()">🏠 Home</button>
+</div>
+
+<div class="panel hidden" id="game">
+ <h2 id="turn">Player Turn</h2>
+ <div id="message">Game On! 🐾</div>
+ <div id="board"></div>
+
+ <h3>🏆 Score Board</h3>
+ <div id="scores"></div>
+
+ <p>🤝 Draws: <span id="draws">0</span></p>
+ <p>⏱️ Time: <span id="timer">0</span> seconds</p>
+ <p>⭐ Best Wins: <span id="best">0</span></p>
+
+ <button onclick="restart()">🔄 Restart</button>
+ <button onclick="resetScores()">🗑️ Reset Score</button>
+ <button onclick="toggleSound()" id="soundBtn">🔊 Sound ON</button>
+ <button onclick="toggleMusic()" id="musicBtn">🎵 Music OFF</button>
+ <br>
+ <button onclick="goHome()">🏠 Home</button>
+</div>
+
+<script>
+
+const animals=[
+ {emoji:"🐱",name:"Cat",img:"https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?w=150"},
+ {emoji:"🐶",name:"Dog",img:"https://images.unsplash.com/photo-1552053831-71594a27632d?w=150"},
+ {emoji:"🐰",name:"Rabbit",img:"https://images.unsplash.com/photo-1585110396000-c9ffd4e4b308?w=150"},
+ {emoji:"🦁",name:"Lion",img:"https://images.unsplash.com/photo-1546182990-dffeafbe841d?w=150"},
+ {emoji:"🐼",name:"Panda",img:"https://images.unsplash.com/photo-1564349683136-77e08dba1ef7?w=150"},
+ {emoji:"🐯",name:"Tiger",img:"https://images.unsplash.com/photo-1561731216-c3a4d99437d5?w=150"},
+ {emoji:"🐸",name:"Frog",img:"https://images.unsplash.com/photo-1559253664-ca249d4608c6?w=150"},
+ {emoji:"🐵",name:"Monkey",img:"https://images.unsplash.com/photo-1540573133985-87b6da6d54a9?w=150"},
+ {emoji:"🐻",name:"Bear",img:"https://images.unsplash.com/photo-1501286353178-1ec881214838?w=150"}
+];
+
+let mode="multi";
+let players=[];
+let board=[];
+let current=0;
+let size=3;
+let winLength=3;
+let gameOver=false;
+let active=false;
+let scores=[];
+let drawCount=0;
+let bestWins=0;
+let seconds=0;
+let timer=null;
+let soundOn=true;
+let musicOn=false;
+let musicTimer=null;
+let audio=null;
+let showPictures=true;
+
+function chooseMode(m){
+ mode=m;
+ document.getElementById("home").classList.add("hidden");
+ document.getElementById("setup").classList.remove("hidden");
+ document.getElementById("difficultyBox").classList.toggle("hidden",m==="multi");
+
+ players=[];
+
+ if(m==="computer"){
+  players=[
+   {name:"Player 1",animal:0},
+   {name:"Computer",animal:1}
+  ];
+ }else{
+  players=[
+   {name:"Player 1",animal:0},
+   {name:"Player 2",animal:1}
+  ];
+ }
+
+ renderPlayers();
+}
+
+function renderPlayers(){
+ let box=document.getElementById("players");
+ box.innerHTML="";
+
+ players.forEach((p,i)=>{
+  let div=document.createElement("div");
+  div.className="player";
+
+  let emoji=document.createElement("span");
+  emoji.textContent=animals[p.animal].emoji;
+
+  let input=document.createElement("input");
+  input.value=p.name;
+  input.maxLength=18;
+  input.placeholder="Player name";
+  input.readOnly=(mode==="computer"&&i===1);
+  input.oninput=()=>p.name=input.value;
+
+  let select=document.createElement("select");
+  animals.forEach((a,j)=>{
+   let op=document.createElement("option");
+   op.value=j;
+   op.textContent=a.emoji+" "+a.name;
+   if(p.animal===j)op.selected=true;
+   select.appendChild(op);
+  });
+  select.onchange=()=>{
+   p.animal=Number(select.value);
+   emoji.textContent=animals[p.animal].emoji;
+  };
+
+  div.append(emoji,input,select);
+  box.appendChild(div);
+ });
+}
+
+function addPlayer(){
+ if(mode==="computer"){
+  alert("Computer mode has one human player.");
+  return;
+ }
+ if(players.length>=9){
+  alert("Maximum 9 players.");
+  return;
+ }
+ players.push({
+  name:"Player "+(players.length+1),
+  animal:players.length
+ });
+ renderPlayers();
+}
+
+function removePlayer(){
+ if(mode==="computer")return;
+ if(players.length>2){
+  players.pop();
+  renderPlayers();
+ }
+}
+
+function startGame(){
+ if(players.length<2)return;
+
+ players.forEach((p,i)=>{
+  if(!p.name.trim())p.name="Player "+(i+1);
+ });
+
+ if(new Set(players.map(p=>p.animal)).size!==players.length){
+  alert("Each player must choose a different animal!");
+  return;
+ }
+
+ scores=players.map(()=>0);
+ drawCount=0;
+ bestWins=0;
+
+ document.getElementById("setup").classList.add("hidden");
+ document.getElementById("game").classList.remove("hidden");
+
+ restart();
+}
+
+function restart(){
+ clearInterval(timer);
+
+ size=players.length<=2?3:5;
+ winLength=players.length<=2?3:4;
+
+ current=0;
+ gameOver=false;
+ active=true;
+ seconds=0;
+
+ document.getElementById("timer").textContent="0";
+ document.getElementById("message").textContent="Game On! 🐾";
+
+ board=Array(size*size).fill(null);
+
+ let box=document.getElementById("board");
+ box.innerHTML="";
+ box.style.gridTemplateColumns=`repeat(${size},auto)`;
+
+ board.forEach((_,i)=>{
+  let cell=document.createElement("button");
+  cell.className="cell";
+  cell.id="cell"+i;
+  cell.onclick=()=>move(i);
+  box.appendChild(cell);
+ });
+
+ updateUI();
+
+ timer=setInterval(()=>{
+  if(active&&!gameOver){
+   seconds++;
+   document.getElementById("timer").textContent=seconds;
+  }
+ },1000);
+}
+
+function updateUI(){
+ document.getElementById("turn").textContent=
+ players[current].name+" "+animals[players[current].animal].emoji+"'s Turn";
+
+ document.getElementById("scores").innerHTML=
+ players.map((p,i)=>
+ `<div class="player">
+ ${animals[p.animal].emoji} ${p.name}: <b>${scores[i]||0}</b>
+ </div>`
+ ).join("");
+
+ document.getElementById("draws").textContent=drawCount;
+ document.getElementById("best").textContent=bestWins;
+}
+
+function move(i){
+ if(!active||gameOver||board[i]!==null)return;
+ if(mode==="computer"&&current===1)return;
+
+ placeMove(i,current);
+
+ if(gameOver)return;
+
+ current=(current+1)%players.length;
+ updateUI();
+
+ if(mode==="computer"&&current===1){
+  active=false;
+  setTimeout(computerMove,500);
+ }
+}
+
+function placeMove(i,player){
+ board[i]=player;
+
+ let p=players[player];
+ let animal=animals[p.animal];
+ let cell=document.getElementById("cell"+i);
+
+ if(showPictures){
+  let img=document.createElement("img");
+  img.src=animal.img;
+  img.alt=animal.name;
+  img.onerror=()=>{
+   cell.innerHTML=animal.emoji;
+  };
+  cell.appendChild(img);
+ }else{
+  cell.textContent=animal.emoji;
+ }
+
+ cell.disabled=true;
+ playTone(520);
+
+ let line=winningLine(i,player);
+
+ if(line){
+  finish(player,line);
+  return;
+ }
+
+ if(board.every(x=>x!==null)){
+  gameOver=true;
+  active=false;
+  clearInterval(timer);
+  drawCount++;
+  document.getElementById("message").textContent="🤝 It's a Draw!";
+  updateUI();
+  playTone(260);
+ }
+}
+
+function winningLine(index,player){
+ let r=Math.floor(index/size);
+ let c=index%size;
+
+ let dirs=[
+  [0,1],[1,0],[1,1],[1,-1]
+ ];
+
+ for(let [dr,dc] of dirs){
+  let cells=[index];
+
+  for(let sign of [-1,1]){
+   let nr=r+dr*sign;
+   let nc=c+dc*sign;
+
+   while(
+    nr>=0&&nr<size&&nc>=0&&nc<size&&
+    board[nr*size+nc]===player
+   ){
+    cells.push(nr*size+nc);
+    nr+=dr*sign;
+    nc+=dc*sign;
+   }
+  }
+
+  if(cells.length>=winLength)return cells;
+ }
+
+ return null;
+}
+
+function finish(player,line){
+ gameOver=true;
+ active=false;
+ clearInterval(timer);
+
+ scores[player]++;
+ bestWins=Math.max(bestWins,scores[player]);
+
+ line.forEach(i=>{
+  document.getElementById("cell"+i).classList.add("win");
+ });
+
+ document.getElementById("message").textContent=
+ "🏆 "+players[player].name+" Wins! "+
+ animals[players[player].animal].emoji+" 🎉";
+
+ updateUI();
+ playTone(780);
+ setTimeout(()=>playTone(950),180);
+}
+
+function computerMove(){
+ if(gameOver)return;
+
+ let available=board
+ .map((v,i)=>v===null?i:-1)
+ .filter(i=>i!==-1);
+
+ if(!available.length)return;
+
+ let choice;
+ let level=document.getElementById("difficulty").value;
+
+ if(level!=="Easy"){
+  choice=findSmartMove(1);
+
+  if(choice===undefined){
+   choice=findSmartMove(0);
+  }
+ }
+
+ if(choice===undefined&&level==="Hard"){
+  let center=Math.floor(board.length/2);
+  if(available.includes(center))choice=center;
+ }
+
+ if(choice===undefined){
+  choice=available[Math.floor(Math.random()*available.length)];
+ }
+
+ placeMove(choice,1);
+
+ if(!gameOver){
+  current=0;
+  active=true;
+  updateUI();
+ }
+}
+
+function findSmartMove(player){
+ for(let i=0;i<board.length;i++){
+  if(board[i]!==null)continue;
+
+  board[i]=player;
+  let won=winningLine(i,player);
+  board[i]=null;
+
+  if(won)return i;
+ }
+}
+
+function resetScores(){
+ scores=players.map(()=>0);
+ drawCount=0;
+ bestWins=0;
+ restart();
+}
+
+function goHome(){
+ clearInterval(timer);
+ clearInterval(musicTimer);
+ musicOn=false;
+ active=false;
+
+ document.getElementById("game").classList.add("hidden");
+ document.getElementById("setup").classList.add("hidden");
+ document.getElementById("home").classList.remove("hidden");
+}
+
+function getAudio(){
+ if(!audio){
+  audio=new(window.AudioContext||window.webkitAudioContext)();
+ }
+ if(audio.state==="suspended")audio.resume();
+ return audio;
+}
+
+function playTone(freq){
+ if(!soundOn)return;
+
+ try{
+  let ctx=getAudio();
+  let osc=ctx.createOscillator();
+  let gain=ctx.createGain();
+
+  osc.frequency.value=freq;
+  gain.gain.value=.06;
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start();
+  osc.stop(ctx.currentTime+.13);
+ }catch(e){}
+}
+
+function toggleSound(){
+ soundOn=!soundOn;
+
+ document.getElementById("soundBtn").textContent=
+ soundOn?"🔊 Sound ON":"🔇 Sound OFF";
+}
+
+function toggleMusic(){
+ musicOn=!musicOn;
+
+ document.getElementById("musicBtn").textContent=
+ musicOn?"🎵 Music ON":"🎵 Music OFF";
+
+ if(musicOn){
+  playMusic();
+  musicTimer=setInterval(playMusic,900);
+ }else{
+  clearInterval(musicTimer);
+ }
+}
+
+function playMusic(){
+ if(!musicOn)return;
+
+ try{
+  let ctx=getAudio();
+  let notes=[262,330,392,330,294,349,440,392];
+  let freq=notes[Math.floor(Math.random()*notes.length)];
+
+  let osc=ctx.createOscillator();
+  let gain=ctx.createGain();
+
+  osc.type="sine";
+  osc.frequency.value=freq;
+  gain.gain.value=.035;
+
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+
+  osc.start();
+  osc.stop(ctx.currentTime+.35);
+ }catch(e){}
+}
+
+</script>
+</body>
+  </html>
